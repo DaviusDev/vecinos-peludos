@@ -1,7 +1,10 @@
+import { Checkbox } from "expo-checkbox";
 import * as Haptics from "expo-haptics";
 import { router, Stack } from "expo-router";
+import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -29,6 +32,7 @@ export default function Register() {
     watch,
     formState: { errors },
   } = useForm<RegisterInputs>();
+  const [isChecked, setChecked] = useState(false);
 
   const password = watch("password");
 
@@ -259,11 +263,39 @@ export default function Register() {
                   </Text>
                 )}
               </View>
+              {/* Checkbox Términos y condiciones */}
+              <View>
+                <Checkbox
+                  style={styles.checkbox}
+                  value={isChecked}
+                  onValueChange={setChecked}
+                />
+                <Text style={styles.paragraph}>
+                  Aceptas terminos y condiciones
+                </Text>
+              </View>
+              {/* checkbox manejo de informacion */}
+              <View>
+                <Checkbox
+                  style={styles.checkbox}
+                  value={isChecked}
+                  onValueChange={setChecked}
+                />
+                <Text style={styles.paragraph}>
+                  Aceptas el manejo de tu información personal
+                </Text>
+              </View>
 
               {/* Botón de registro */}
               <TouchableOpacity
                 style={styles.button}
-                onPress={handleSubmit(onSubmit)}
+                onPress={() => {
+                  handleSubmit(onSubmit)();
+                  Alert.alert(
+                    "Próximamente",
+                    "Próximamente se implementará la funcionalidad de registro."
+                  );
+                }}
               >
                 <Text style={styles.buttonText}>Crear cuenta</Text>
               </TouchableOpacity>
@@ -376,5 +408,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#152084ff",
     fontWeight: "600",
+  },
+  paragraph: {
+    fontSize: 15,
+  },
+  checkbox: {
+    margin: 8,
   },
 });

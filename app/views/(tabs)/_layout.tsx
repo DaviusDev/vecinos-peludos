@@ -56,6 +56,15 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: "Ajustes",
+          tabBarIcon: ({ color }) => (
+            <AntDesign size={24} name="radius-setting" color={color} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }
