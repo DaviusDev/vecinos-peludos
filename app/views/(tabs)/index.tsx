@@ -42,7 +42,7 @@ type Publication = {
   nombreUsuario: string;
 };
 
-// Datos de ejemplo - esto vendría de tu API
+// Datos de ejemplo - esto vendría de la API
 const generateMockData = (page: number): Publication[] => {
   const data: Publication[] = [];
   for (let i = 0; i < 10; i++) {
