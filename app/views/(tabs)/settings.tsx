@@ -1,7 +1,9 @@
 import AntDesign from "@expo/vector-icons/AntDesign";
 import * as Haptics from "expo-haptics";
 import { Stack, router } from "expo-router";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
@@ -10,8 +12,55 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  getCurrentUser,
+  getUserData,
+  logoutUser,
+  onAuthStateChange,
+} from "../../../services/authService";
+
+interface UserData {
+  id: string;
+  nombre: string;
+  email: string;
+  telefono: string;
+  direccion: string;
+  createdAt?: string;
+}
 
 export default function Settings() {
+  const [userData, setUserData] = useState<UserData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Escuchar cambios en la autenticación
+    const unsubscribe = onAuthStateChange(async (user) => {
+      if (user) {
+        // Usuario autenticado, cargar sus datos
+        await loadUserData(user.uid);
+      } else {
+        // No hay usuario autenticado, redirigir al login
+        router.replace("/");
+      }
+    });
+
+    // Cleanup
+    return () => unsubscribe();
+  }, []);
+
+  const loadUserData = async (userId: string) => {
+    try {
+      setLoading(true);
+      const data = await getUserData(userId);
+      setUserData(data as UserData);
+    } catch (error: any) {
+      Alert.alert("Error", "No se pudieron cargar tus datos");
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogout = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert("Cerrar Sesión", "¿Estás seguro que deseas cerrar sesión?", [
@@ -22,9 +71,13 @@ export default function Settings() {
       {
         text: "Cerrar Sesión",
         style: "destructive",
-        onPress: () => {
-          // Aquí iría la lógica de logout
-          router.replace("/");
+        onPress: async () => {
+          try {
+            await logoutUser();
+            router.replace("/");
+          } catch (error: any) {
+            Alert.alert("Error", "No se pudo cerrar sesión");
+          }
         },
       },
     ]);
@@ -69,6 +122,47 @@ export default function Settings() {
     );
   };
 
+  if (loading) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <SafeAreaView style={styles.container}>
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#152084ff" />
+            <Text style={styles.loadingText}>Cargando datos...</Text>
+          </View>
+        </SafeAreaView>
+      </>
+    );
+  }
+
+  if (!userData) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <SafeAreaView style={styles.container}>
+          <View style={styles.errorContainer}>
+            <AntDesign name="exclamation-circle" size={48} color="#e74c3c" />
+            <Text style={styles.errorText}>
+              No se pudieron cargar los datos del usuario
+            </Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => {
+                const user = getCurrentUser();
+                if (user) {
+                  loadUserData(user.uid);
+                }
+              }}
+            >
+              <Text style={styles.retryButtonText}>Reintentar</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </>
+    );
+  }
+
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
@@ -93,8 +187,8 @@ export default function Settings() {
                 <AntDesign name="user" size={40} color="#fff" />
               </View>
             </View>
-            <Text style={styles.profileName}>Usuario de Ejemplo</Text>
-            <Text style={styles.profileEmail}>test@test.com</Text>
+            <Text style={styles.profileName}>{userData.nombre}</Text>
+            <Text style={styles.profileEmail}>{userData.email}</Text>
             <TouchableOpacity
               style={styles.editProfileButton}
               onPress={handleEditProfile}
@@ -115,7 +209,7 @@ export default function Settings() {
                 </View>
                 <View style={styles.infoContent}>
                   <Text style={styles.infoLabel}>Nombre completo</Text>
-                  <Text style={styles.infoValue}>Usuario de Ejemplo</Text>
+                  <Text style={styles.infoValue}>{userData.nombre}</Text>
                 </View>
               </View>
 
@@ -127,7 +221,7 @@ export default function Settings() {
                 </View>
                 <View style={styles.infoContent}>
                   <Text style={styles.infoLabel}>Correo electrónico</Text>
-                  <Text style={styles.infoValue}>test@test.com</Text>
+                  <Text style={styles.infoValue}>{userData.email}</Text>
                 </View>
               </View>
 
@@ -139,7 +233,7 @@ export default function Settings() {
                 </View>
                 <View style={styles.infoContent}>
                   <Text style={styles.infoLabel}>Teléfono</Text>
-                  <Text style={styles.infoValue}>3001234567</Text>
+                  <Text style={styles.infoValue}>{userData.telefono}</Text>
                 </View>
               </View>
 
@@ -151,11 +245,33 @@ export default function Settings() {
                 </View>
                 <View style={styles.infoContent}>
                   <Text style={styles.infoLabel}>Dirección</Text>
-                  <Text style={styles.infoValue}>
-                    Calle 123 #45-67{"\n"}Bogotá, Villa Alsacia
-                  </Text>
+                  <Text style={styles.infoValue}>{userData.direccion}</Text>
                 </View>
               </View>
+
+              {userData.createdAt && (
+                <>
+                  <View style={styles.divider} />
+                  <View style={styles.infoRow}>
+                    <View style={styles.infoIcon}>
+                      <AntDesign name="calendar" size={20} color="#152084ff" />
+                    </View>
+                    <View style={styles.infoContent}>
+                      <Text style={styles.infoLabel}>Miembro desde</Text>
+                      <Text style={styles.infoValue}>
+                        {new Date(userData.createdAt).toLocaleDateString(
+                          "es-ES",
+                          {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                          }
+                        )}
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              )}
             </View>
           </View>
 
@@ -247,6 +363,40 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: "#7f8c8d",
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 16,
+    color: "#e74c3c",
+    textAlign: "center",
+    marginTop: 16,
+    marginBottom: 24,
+  },
+  retryButton: {
+    backgroundColor: "#152084ff",
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 10,
+  },
+  retryButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
   },
   scrollView: {
     flex: 1,

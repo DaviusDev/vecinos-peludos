@@ -1,7 +1,10 @@
 import * as Haptics from "expo-haptics";
 import { router, Stack } from "expo-router";
+import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import {
+  ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { loginUser } from "../../services/authService";
 
 type LoginInputs = {
   email: string;
@@ -19,18 +23,27 @@ type LoginInputs = {
 };
 
 export default function Login() {
+  const [loading, setLoading] = useState(false);
+
   const {
     control,
     handleSubmit,
     formState: { errors },
   } = useForm<LoginInputs>();
 
-  const onSubmit: SubmitHandler<LoginInputs> = (data) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (data.email === "test@test.com" && data.password === "password123") {
+  const onSubmit: SubmitHandler<LoginInputs> = async (data) => {
+    setLoading(true);
+
+    try {
+      await loginUser(data);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/views/(tabs)");
-    } else {
-      alert("Credenciales inválidas. Por favor, intenta de nuevo.");
+    } catch (error: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("Error", error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -73,11 +86,12 @@ export default function Login() {
                       onBlur={onBlur}
                       onChangeText={onChange}
                       value={value}
-                      placeholder="test@test.com"
+                      placeholder="correo@ejemplo.com"
                       placeholderTextColor="#95a5a6"
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoComplete="email"
+                      editable={!loading}
                     />
                   )}
                 />
@@ -108,10 +122,11 @@ export default function Login() {
                       onBlur={onBlur}
                       onChangeText={onChange}
                       value={value}
-                      placeholder="password123"
+                      placeholder="Ingresa tu contraseña"
                       placeholderTextColor="#95a5a6"
                       secureTextEntry
                       autoComplete="password"
+                      editable={!loading}
                     />
                   )}
                 />
@@ -127,8 +142,12 @@ export default function Login() {
                 style={styles.forgotPasswordContainer}
                 onPress={() => {
                   Haptics.selectionAsync();
-                  console.log("Recuperar contraseña");
+                  Alert.alert(
+                    "Próximamente",
+                    "Funcionalidad de recuperación de contraseña próximamente"
+                  );
                 }}
+                disabled={loading}
               >
                 <Text style={styles.forgotPasswordText}>
                   ¿Olvidaste tu contraseña?
@@ -137,10 +156,15 @@ export default function Login() {
 
               {/* Botón de inicio de sesión */}
               <TouchableOpacity
-                style={styles.button}
+                style={[styles.button, loading && styles.buttonDisabled]}
                 onPress={handleSubmit(onSubmit)}
+                disabled={loading}
               >
-                <Text style={styles.buttonText}>Iniciar sesión</Text>
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.buttonText}>Iniciar sesión</Text>
+                )}
               </TouchableOpacity>
 
               {/* Link para registrarse */}
@@ -148,9 +172,10 @@ export default function Login() {
                 <Text style={styles.loginText}>¿No tienes cuenta? </Text>
                 <TouchableOpacity
                   onPress={() => {
-                    router.push("/views/register");
                     Haptics.selectionAsync();
+                    router.push("/views/register");
                   }}
+                  disabled={loading}
                 >
                   <Text style={styles.loginLink}>Regístrate</Text>
                 </TouchableOpacity>
@@ -239,6 +264,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     marginVertical: 8,
+  },
+  buttonDisabled: {
+    backgroundColor: "#95a5a6",
   },
   buttonText: {
     color: "#fff",

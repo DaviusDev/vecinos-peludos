@@ -4,6 +4,7 @@ import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -15,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { registerUser } from "../../services/authService";
 
 type RegisterInputs = {
   nombre: string;
@@ -32,14 +34,58 @@ export default function Register() {
     watch,
     formState: { errors },
   } = useForm<RegisterInputs>();
-  const [isChecked, setChecked] = useState(false);
+
+  const [isTermsChecked, setTermsChecked] = useState(false);
+  const [isDataChecked, setDataChecked] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const password = watch("password");
 
-  const onSubmit: SubmitHandler<RegisterInputs> = (data) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    console.log("Datos del registro:", data);
-    // Aquí irá la lógica de registro
+  const onSubmit: SubmitHandler<RegisterInputs> = async (data) => {
+    // Validar que ambos checkboxes estén marcados
+    if (!isTermsChecked) {
+      Alert.alert("Error", "Debes aceptar los términos y condiciones");
+      return;
+    }
+
+    if (!isDataChecked) {
+      Alert.alert(
+        "Error",
+        "Debes aceptar el manejo de tu información personal"
+      );
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      // Registrar usuario en Firebase
+      await registerUser({
+        nombre: data.nombre,
+        email: data.email,
+        telefono: data.telefono,
+        direccion: data.direccion,
+        password: data.password,
+      });
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      Alert.alert(
+        "¡Registro Exitoso!",
+        "Tu cuenta ha sido creada correctamente",
+        [
+          {
+            text: "Continuar",
+            onPress: () => router.replace("/views/(tabs)"),
+          },
+        ]
+      );
+    } catch (error: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("Error en el registro", error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -83,6 +129,7 @@ export default function Register() {
                       value={value}
                       placeholder="Ej: Juan Pérez"
                       placeholderTextColor="#95a5a6"
+                      editable={!loading}
                     />
                   )}
                 />
@@ -114,6 +161,7 @@ export default function Register() {
                       placeholderTextColor="#95a5a6"
                       keyboardType="email-address"
                       autoCapitalize="none"
+                      editable={!loading}
                     />
                   )}
                 />
@@ -148,6 +196,7 @@ export default function Register() {
                       placeholderTextColor="#95a5a6"
                       keyboardType="phone-pad"
                       maxLength={10}
+                      editable={!loading}
                     />
                   )}
                 />
@@ -186,6 +235,7 @@ export default function Register() {
                       multiline
                       numberOfLines={3}
                       textAlignVertical="top"
+                      editable={!loading}
                     />
                   )}
                 />
@@ -221,6 +271,7 @@ export default function Register() {
                       placeholder="Mínimo 6 caracteres"
                       placeholderTextColor="#95a5a6"
                       secureTextEntry
+                      editable={!loading}
                     />
                   )}
                 />
@@ -254,6 +305,7 @@ export default function Register() {
                       placeholder="Repite tu contraseña"
                       placeholderTextColor="#95a5a6"
                       secureTextEntry
+                      editable={!loading}
                     />
                   )}
                 />
@@ -263,41 +315,56 @@ export default function Register() {
                   </Text>
                 )}
               </View>
+
               {/* Checkbox Términos y condiciones */}
-              <View>
+              <TouchableOpacity
+                style={styles.checkboxContainer}
+                onPress={() => setTermsChecked(!isTermsChecked)}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
                 <Checkbox
                   style={styles.checkbox}
-                  value={isChecked}
-                  onValueChange={setChecked}
+                  value={isTermsChecked}
+                  onValueChange={setTermsChecked}
+                  color={isTermsChecked ? "#152084ff" : undefined}
+                  disabled={loading}
                 />
                 <Text style={styles.paragraph}>
-                  Aceptas terminos y condiciones
+                  Acepto los términos y condiciones
                 </Text>
-              </View>
-              {/* checkbox manejo de informacion */}
-              <View>
+              </TouchableOpacity>
+
+              {/* Checkbox manejo de información */}
+              <TouchableOpacity
+                style={styles.checkboxContainer}
+                onPress={() => setDataChecked(!isDataChecked)}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
                 <Checkbox
                   style={styles.checkbox}
-                  value={isChecked}
-                  onValueChange={setChecked}
+                  value={isDataChecked}
+                  onValueChange={setDataChecked}
+                  color={isDataChecked ? "#152084ff" : undefined}
+                  disabled={loading}
                 />
                 <Text style={styles.paragraph}>
-                  Aceptas el manejo de tu información personal
+                  Acepto el manejo de mi información personal
                 </Text>
-              </View>
+              </TouchableOpacity>
 
               {/* Botón de registro */}
               <TouchableOpacity
-                style={styles.button}
-                onPress={() => {
-                  handleSubmit(onSubmit)();
-                  Alert.alert(
-                    "Próximamente",
-                    "Próximamente se implementará la funcionalidad de registro."
-                  );
-                }}
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={handleSubmit(onSubmit)}
+                disabled={loading}
               >
-                <Text style={styles.buttonText}>Crear cuenta</Text>
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.buttonText}>Crear cuenta</Text>
+                )}
               </TouchableOpacity>
 
               {/* Link para iniciar sesión */}
@@ -308,6 +375,7 @@ export default function Register() {
                     Haptics.selectionAsync();
                     router.push("/views/login");
                   }}
+                  disabled={loading}
                 >
                   <Text style={styles.loginLink}>Inicia sesión</Text>
                 </TouchableOpacity>
@@ -382,13 +450,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 4,
   },
+  checkboxContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  checkbox: {
+    marginRight: 8,
+  },
+  paragraph: {
+    fontSize: 14,
+    color: "#2c3e50",
+    flex: 1,
+  },
   button: {
     backgroundColor: "#152084ff",
-    paddingVertical: 12,
+    paddingVertical: 16,
     paddingHorizontal: 20,
-    borderRadius: 10, // 🔹 bordes redondeados
+    borderRadius: 10,
     alignItems: "center",
     marginVertical: 8,
+  },
+  buttonDisabled: {
+    backgroundColor: "#95a5a6",
   },
   buttonText: {
     color: "#fff",
@@ -408,11 +492,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#152084ff",
     fontWeight: "600",
-  },
-  paragraph: {
-    fontSize: 15,
-  },
-  checkbox: {
-    margin: 8,
   },
 });
